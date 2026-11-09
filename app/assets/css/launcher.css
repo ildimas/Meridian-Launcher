@@ -1710,6 +1710,60 @@ select:focus-visible,
     color: var(--text-2);
 }
 
+/* A card of settings rows: glass set into the page, one setting per row,
+   the control on the right (the Interface tab). */
+.setCard {
+    width: 88%;
+    box-sizing: border-box;
+    border-radius: var(--radius-l);
+    border: 1px solid var(--line);
+    background: var(--glass-sunk);
+}
+.setRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 62px;
+    box-sizing: border-box;
+    padding: 12px 20px;
+}
+.setRow + .setRow {
+    border-top: 1px solid var(--line);
+}
+.setRow > .settingsFieldLeft {
+    min-width: 0;
+}
+.setSubhead {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 88%;
+    margin: 26px 0px 10px;
+}
+.setCaps {
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+.setNote {
+    margin: 0px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--text-2);
+}
+/* Cards carry the structure here: sections are spaced, not ruled. */
+#settingsTabAppearance .settingsSection {
+    margin-top: 38px;
+    padding-top: 0px;
+    border-top: 0px;
+}
+#settingsTabAppearance .settingsTabHeader + .settingsSection {
+    margin-top: 6px;
+}
+
 /* Selected server content container */
 .settingsSelServContainer {
     box-sizing: border-box;
@@ -3714,69 +3768,37 @@ input:checked + .toggleSwitchSlider:before {
 }
 
 /* Settings on the left, a live preview on the right. */
-.apLayout {
+/* Pack wallpapers: the packs on the left, the picked one's preview on the
+   right. clip, not hidden, so the preview can stay in view while the list
+   scrolls past. */
+.apPacks {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 34%);
-    align-items: start;
-    gap: 36px;
-    padding-right: 36px;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 36%);
+    overflow: clip;
 }
-.apMain {
-    display: flex;
-    flex-direction: column;
-    border-top: 1px solid var(--line);
-}
-.apField {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 12px 0px;
-    border-bottom: 1px solid var(--line);
-}
-.apFieldRow {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-}
-.apField > .settingsFieldDesc {
-    margin-top: 0px;
-}
-.apCaps {
-    margin: 26px 0px 10px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--text-3);
-}
-
-/* Modpack list: one row per pack. */
 .apPackList {
     display: flex;
     flex-direction: column;
-    border-radius: var(--radius-l);
-    border: 1px solid var(--line);
-    background: var(--glass-sunk);
-    overflow: hidden;
+    gap: 2px;
+    padding: 6px;
+    border-right: 1px solid var(--line);
 }
 .apPackRow {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 54px;
-    padding: 0px 8px 0px 12px;
+    min-height: 48px;
+    padding: 0px 4px 0px 10px;
+    border-radius: var(--radius-m);
     cursor: pointer;
-    transition: background 160ms ease;
-}
-.apPackRow + .apPackRow {
-    border-top: 1px solid var(--line);
+    transition: background 160ms ease, box-shadow 160ms ease;
 }
 .apPackRow:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--glass-hover);
 }
 .apPackRow[selected] {
-    background: rgba(0, 68, 119, 0.5);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 .apPackRow .serverListTile {
     width: 30px;
@@ -3795,9 +3817,32 @@ input:checked + .toggleSwitchSlider:before {
 }
 .apPackRowMeta {
     flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.apCount {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
     color: var(--text-2);
-    white-space: nowrap;
+}
+.apCount b {
+    font-weight: 600;
+}
+.apCount svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+}
+.apCount[empty] {
+    color: var(--text-3);
+    opacity: 0.7;
 }
 .apEdit {
     flex: none;
@@ -3836,14 +3881,16 @@ input:checked + .toggleSwitchSlider:before {
 .apPreview {
     position: sticky;
     top: 0px;
+    align-self: start;
     display: flex;
     flex-direction: column;
     gap: 10px;
+    padding: 14px;
 }
 .apPreviewFrame {
     position: relative;
     aspect-ratio: 16 / 9;
-    border-radius: var(--radius-l);
+    border-radius: var(--radius-m);
     overflow: hidden;
     background: var(--basalt-2);
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), var(--shadow-float);
@@ -5072,31 +5119,33 @@ body[settingsOpen] #wallpaper .wpImg {
     align-items: center;
     justify-content: space-between;
 }
-#mpFolders { width: 96%; box-sizing: border-box; padding: 6px; }
+#mpFolders { width: 88%; box-sizing: border-box; }
+#mpFolders .setCard { width: 100%; }
 #mpFolders [hidden] { display: none !important; }
-#mpFolderCreate { position: relative; padding: 12px; gap: 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--glass); box-sizing: border-box; margin-top: 42px; }
-#mpFolderCreateLabel { position: absolute; top: -28px; left: 0; font-size: 10.5px; font-weight: 650; letter-spacing: .08em; color: var(--text-2); }
-#mpFolderCreateButton { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; }
+#mpFolderCreate { display: flex; align-items: center; gap: 10px; padding: 10px; margin: 0; }
+#mpFolderCreateButton { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; border-radius: var(--radius-m); }
 #mpFolderCreateButton svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
 #mpFolderCreateButton:disabled { opacity: .45; cursor: default; }
-#mpFolders #mpFolderName { border-radius: 10px; height: 40px; }
-.mpFolderSummary { display: flex; justify-content: space-between; gap: 12px; margin: 28px 0 12px; color: var(--text-2); font-size: 12px; }
-#mpFolderHeading { font-size: 10.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+#mpFolders #mpFolderName { flex: 1; border-radius: var(--radius-m); height: 38px; }
+.mpFolderSummary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 26px 0 10px; color: var(--text-3); font-size: 12px; }
+#mpFolderSource { margin-top: 10px; }
+#mpFolderError { margin: 10px 0 0; font-size: 12.5px; }
+#mpFolders > .setNote:last-child { margin-top: 16px; }
 .mpFolderHint { color: var(--text-2); font-size: 12.5px; line-height: 1.55; margin: 26px 0 0; }
 #mpFolderName, .mpFolderTitle { box-sizing: border-box; min-width: 0; color: var(--text-1); font: inherit; }
 #mpFolderName { width: 100%; }
 #mpFolderError { color: var(--danger); }
-.mpFolderSection { margin-bottom: 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--glass-strong); }
-.mpFolderRow { display: flex; align-items: center; gap: 12px; padding: 14px 12px; min-width: 0; }
+.mpFolderSection { margin-bottom: 10px; border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--glass-sunk); }
+.mpFolderRow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 0; min-width: 0; }
 .mpFolderOrder { display: flex; flex-direction: column; flex: none; gap: 2px; }
 .mpFolderOrder .modFolder { width: 22px; height: 20px; }
-.mpFolderIcon { width: 40px; height: 40px; flex: none; border-radius: 12px; background: rgba(125,180,230,.18); color: var(--accent); display: grid; place-items: center; }
+.mpFolderIcon { width: 36px; height: 36px; flex: none; border-radius: var(--radius-m); background: rgba(125,180,230,.18); color: var(--accent); display: grid; place-items: center; }
 .mpFolderIcon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .mpFolderSection[data-kind="local"] .mpFolderIcon { color: #9bdcb6; background: rgba(155,220,182,.14); }
 .mpFolderSection[data-kind="custom"] .mpFolderIcon { color: #efb17a; background: rgba(239,177,122,.14); }
-.mpFolderHeading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.mpFolderHeading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .mpFolderTitleRow { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 8px; }
-.mpFolderTitle { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.mpFolderTitle { font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; }
 input.mpFolderTitle { width: min(100%, 300px); height: 34px; }
 .mpFolderSystem { padding: 3px 8px; border-radius: 8px; background: var(--glass-hover); font-size: 10.5px; color: var(--text-2); font-weight: 600; }
 .mpFolderDescription { color: var(--text-2); font-size: 12px; line-height: 1.45; }
@@ -5110,27 +5159,20 @@ input.mpFolderTitle { width: min(100%, 300px); height: 34px; }
 .mpFolderVisibility input:focus-visible + .mpFolderSwitch { outline: 2px solid var(--accent-hi); outline-offset: 3px; }
 .mpFolderCollapse[aria-expanded="false"] svg { transform: rotate(180deg); }
 .mpFolderContents { border-top: 1px solid var(--line); }
-.mpFolderEmpty { display: block; padding: 14px 16px; margin: 14px 16px 14px 48px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--text-2); font-size: 12.5px; line-height: 1.5; }
-.mpFolderPack { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 48px; }
+.mpFolderEmpty { display: block; padding: 12px 14px; margin: 10px 12px 12px 48px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--text-2); font-size: 12.5px; line-height: 1.5; }
+.mpFolderPack { display: flex; align-items: center; gap: 12px; padding: 9px 12px 9px 48px; }
 .mpFolderPack + .mpFolderPack { border-top: 1px solid var(--line); }
-.mpFolderPack .serverListTile { width: 38px; height: 38px; }
-.mpFolderPackDetails { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.mpFolderPack .serverListTile { width: 34px; height: 34px; }
+.mpFolderPackDetails { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .mpFolderPackMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--text-2); font-size: 12px; }
 .mpFolderVersion { padding: 2px 6px; border-radius: 5px; background: var(--glass-hover); color: var(--text-1); font-weight: 650; }
 .mpFolderSource { padding: 2px 7px; border: 1px solid var(--line-strong); border-radius: 5px; }
-.mpFolderSelect { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-width: 140px; height: 38px; padding: 0 28px 0 12px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--glass-hover); color: var(--text-1); font-size: 12px; font-weight: 600; }
-.mpFolderSelect::after { content: ''; position: absolute; right: 12px; top: 14px; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.mpFolderSelect { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; min-width: 0; height: 32px; padding: 0 28px 0 10px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--glass-hover); color: var(--text-1); font-size: 12px; font-weight: 600; }
+.mpFolderSelect::after { content: ''; position: absolute; right: 11px; top: 11px; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .mpFolderSelect > svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .mpFolderSelect select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .mpFolderSelect:focus-within { outline: 2px solid var(--accent-hi); outline-offset: 3px; }
 .mpFolderSelect select option { color: var(--text-1); background: var(--basalt-1); }
-@media (max-width: 1100px) {
-    .mpFolderRow { flex-wrap: wrap; }
-    .mpFolderHeading { flex-basis: calc(100% - 100px); }
-    .mpFolderActions { width: 100%; justify-content: flex-end; }
-    .mpFolderPack { padding-left: 16px; }
-    .mpFolderEmpty { margin-left: 16px; }
-}
 @media (prefers-reduced-motion: reduce) { .mpFolderSwitch::after { transition: none; } }
 #serverDialTicksMinor {
     fill: none;
@@ -6833,301 +6875,263 @@ input.mpFolderTitle { width: min(100%, 300px); height: 34px; }
 .langFlag {
     display: block;
     flex: none;
-    width: 34px;
-    height: 23px;
-    border-radius: 4px;
+    width: 24px;
+    height: 16px;
+    border-radius: 3px;
     object-fit: cover;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+#langPickDesc[pending] {
+    color: var(--warn);
 }
 
-/* The language in use, with samples of its formats. */
-#langCurrent {
+/* The language picker: a button with the language in use, opening a list
+   with a search box. Every language and country is its own entry. */
+#langPicker {
+    position: relative;
+    flex: none;
+}
+#langPickerButton {
     display: flex;
     align-items: center;
-    gap: 22px;
-    width: 88%;
+    gap: 10px;
+    width: 260px;
+    height: 40px;
     box-sizing: border-box;
-    padding: 22px 26px;
-    border-radius: var(--radius-card);
-    border: 1px solid var(--accent-line);
-    background: linear-gradient(120deg, rgba(10, 80, 138, 0.55), rgba(0, 68, 119, 0.35));
-    box-shadow: var(--sheen);
+    padding: 0px 10px 0px 12px;
+    border-radius: var(--radius-m);
+    border: 1px solid var(--line-strong);
+    background: var(--glass-hover);
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
-#langCurrentFlag {
-    width: 66px;
-    height: 44px;
-    border-radius: 8px;
+#langPickerButton:hover {
+    background: rgba(255, 255, 255, 0.12);
 }
-#langCurrentText {
+#langPickerButton[aria-expanded="true"] {
+    border-color: var(--accent-line);
+    background: var(--accent-soft);
+}
+#langPickerButton:focus-visible {
+    outline: 2px solid var(--accent-hi);
+    outline-offset: 3px;
+}
+#langPickerName {
     flex: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
-#langCurrentTitle {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    column-gap: 12px;
-}
-#langCurrentName {
-    font-size: 24px;
-    font-weight: var(--display-weight);
-    letter-spacing: -0.02em;
-    color: var(--text-1);
-}
-#langCurrentMeta {
-    font-size: 14px;
-    color: var(--text-2);
-}
-#langCurrentStatus {
-    display: flex;
-    align-items: flex-start;
-    gap: 7px;
-    font-size: 13px;
-    color: var(--text-2);
-}
-#langCurrentStatus svg {
+#langPickerButton svg {
     flex: none;
-    width: 15px;
-    height: 15px;
-    margin-top: 1px;
+    width: 18px;
+    height: 18px;
     fill: none;
-    stroke: var(--ok);
-    stroke-width: 1.8;
+    stroke: currentColor;
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+    opacity: 0.7;
+    transition: transform 160ms var(--ease-out);
 }
-#langCurrent[pending] #langCurrentStatus svg {
-    stroke: var(--warn);
+#langPickerButton[aria-expanded="true"] svg {
+    transform: rotate(180deg);
 }
-
-#langOptions {
-    width: 88%;
-    margin-top: 18px;
-    border-top: 1px solid var(--line);
-}
-#langOptions .settingsFieldContainer {
-    width: 100%;
-}
-
-/* All languages: heading, search and the cards. */
-#langAllHead {
+#langMenu {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 8px);
+    right: 0px;
+    width: 360px;
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 24px;
-    width: 88%;
-    margin: 30px 0px 14px;
+    flex-direction: column;
+    border-radius: var(--radius-l);
+    border: 1px solid var(--line-strong);
+    background: var(--glass-strong);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--sheen), var(--shadow-float);
+    overflow: hidden;
+    animation: langMenuIn 160ms var(--ease-out);
 }
-#langAllHead .apSectionTitle {
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--text-1);
+#langMenu[hidden] {
+    display: none;
+}
+@keyframes langMenuIn {
+    from { opacity: 0; transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #langMenu { animation: none; }
+    #langPickerButton svg { transition: none; }
 }
 #langSearch {
     position: relative;
     display: flex;
     align-items: center;
-    flex: 0 1 300px;
+    padding: 10px;
+    border-bottom: 1px solid var(--line);
 }
 #langSearch svg {
     position: absolute;
-    left: 14px;
+    left: 22px;
     width: 16px;
     height: 16px;
     fill: none;
-    stroke: rgba(255, 255, 255, 0.72);
+    stroke: var(--text-2);
     stroke-width: 1.8;
     stroke-linecap: round;
     pointer-events: none;
 }
 #langSearchInput {
     width: 100%;
-    height: 40px;
+    height: 36px;
     box-sizing: border-box;
-    padding: 0px 16px 0px 40px;
-    border-radius: var(--radius-m);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.06);
-    color: #ffffff;
+    padding: 0px 12px 0px 36px;
+    border-radius: var(--radius-s);
+    border: 1px solid var(--line);
+    background: var(--glass-sunk);
+    color: var(--text-1);
     font-family: var(--font-ui);
     font-size: 13.5px;
     outline: none;
-    transition: border-color 160ms ease, background 160ms ease;
+    transition: border-color 160ms ease;
 }
 #langSearchInput::placeholder {
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--text-3);
 }
-#langSearchInput:focus {
+#langSearchInput:focus,
+#langSearchInput:focus-visible {
+    outline: none;
     border-color: var(--accent-line);
-    background: rgba(255, 255, 255, 0.08);
 }
 #langSearchInput::-webkit-search-cancel-button {
     -webkit-appearance: none;
 }
-
 #langList {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-    align-items: start;
-    gap: 12px;
-    width: 88%;
-}
-.langCard {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 14px;
-    padding: 14px 16px;
-    border-radius: 16px;
-    border: 1px solid var(--line);
-    background: var(--glass-sunk);
-    cursor: pointer;
-    outline: none;
-    transition: background 160ms var(--ease-out), border-color 160ms var(--ease-out);
-}
-.langCard:hover {
-    background: var(--glass-hover);
-}
-.langCard:focus-visible {
-    border-color: var(--accent-line);
-}
-.langCard[selected] {
-    border-color: var(--accent-line);
-    background: linear-gradient(120deg, rgba(10, 80, 138, 0.5), rgba(0, 68, 119, 0.3));
-}
-.langText {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 6px;
+}
+#langList:empty {
+    display: none;
+}
+.langOption {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 5px 10px;
+    border-radius: var(--radius-s);
+    cursor: pointer;
+}
+.langOption[active] {
+    background: var(--glass-hover);
+}
+.langOption[aria-disabled] {
+    cursor: default;
+    opacity: 0.5;
+}
+.langOptionText {
+    flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
 }
-.langName {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--text-1);
-}
-.langSub {
-    font-size: 12.5px;
-    color: var(--text-2);
+.langOptionName,
+.langOptionHint {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.langRadio {
-    width: 18px;
-    height: 18px;
-    box-sizing: border-box;
-    border-radius: 50%;
-    border: 1.5px solid var(--text-3);
-    transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
-}
-.langCard[selected] .langRadio {
-    border-color: var(--accent);
-    box-shadow: inset 0 0 0 3px var(--basalt-1), inset 0 0 0 9px var(--accent);
-}
-
-/* Countries of a language spoken in more than one. */
-.langChips {
-    grid-column: 2 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
-}
-.langChip {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px 6px 8px;
-    border-radius: 10px;
-    border: 1px solid var(--line-strong);
-    background: rgba(255, 255, 255, 0.04);
-    color: var(--text-1);
-    font-family: var(--font-ui);
-    font-size: 13px;
+.langOptionName {
+    font-size: 13.5px;
     font-weight: 600;
-    cursor: pointer;
-    outline: none;
-    transition: background 160ms var(--ease-out), border-color 160ms var(--ease-out);
+    color: var(--text-1);
 }
-.langChip .langFlag {
-    width: 22px;
-    height: 15px;
-    border-radius: 3px;
+.langOption[selected] .langOptionName {
+    color: var(--accent-hi);
 }
-.langChip:hover,
-.langChip:focus-visible {
-    background: var(--glass-hover);
+.langOptionHint {
+    font-size: 12px;
+    color: var(--text-3);
 }
-.langChip[selected] {
-    border-color: var(--accent-line);
-    background: rgba(0, 68, 119, 0.75);
+.langCheck {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
-
+.langSystemIcon {
+    flex: none;
+    width: 24px;
+    height: 16px;
+    display: grid;
+    place-items: center;
+    color: var(--text-2);
+}
+.langSystemIcon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.langGroup {
+    margin-top: 4px;
+    padding: 12px 10px 6px;
+    border-top: 1px solid var(--line);
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
 #langEmpty {
-    width: 88%;
-    padding: 12px 2px;
+    padding: 16px;
     font-size: 13px;
     color: var(--text-3);
 }
 #langEmpty:empty {
     display: none;
 }
-
 #langFooter {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 24px;
-    width: 88%;
-    box-sizing: border-box;
-    margin-top: 26px;
-    padding: 16px 20px;
-    border-radius: 16px;
-    border: 1px solid var(--line);
-    background: var(--glass-sunk);
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: var(--text-2);
+    gap: 12px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-3);
 }
 #langHelpButton {
     flex: none;
-    padding: 7px 16px;
-    border-radius: var(--radius-m);
-    border: 1px solid var(--line-strong);
-    color: var(--text-1);
-    font-size: 12.5px;
+    color: var(--accent-hi);
     font-weight: 600;
     text-decoration: none;
-    transition: background 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
 #langHelpButton:hover,
 #langHelpButton:focus-visible {
-    background: var(--accent-soft);
-    border-color: var(--accent-line);
-    outline: none;
+    text-decoration: underline;
 }
 
-
-/* Languages without a translation yet. */
-.langCard[disabled] {
-    cursor: default;
-    opacity: 0.55;
-}
-.langCard[disabled]:hover {
-    background: var(--glass-sunk);
-}
-.langInProgress {
-    padding: 4px 10px;
-    border-radius: var(--radius-s);
-    border: 1px dashed var(--line-strong);
-    color: var(--text-3);
-    font-size: 11.5px;
-    font-weight: 600;
-}
 
 /* Interface scale shown for a moment after Ctrl + / Ctrl -. */
 #zoomIndicator {
@@ -7155,9 +7159,9 @@ input.mpFolderTitle { width: min(100%, 300px); height: 34px; }
     transform: translate(-50%, -50%) scale(1);
 }
 
-.mpUnassignedPacks { margin-top: 24px; }
-.mpUnassignedHeading { display: block; padding: 0 0 12px; font-size: 14px; font-weight: 650; color: var(--text-1); }
-.mpUnassignedPacks .mpFolderPack { padding-left: 0; }
+.mpUnassignedPacks { margin-top: 16px; border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--glass-sunk); }
+.mpUnassignedHeading { display: block; padding: 12px 14px 10px; font-size: 10.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.mpUnassignedPacks .mpFolderPack { padding-left: 12px; border-top: 1px solid var(--line); }
 
 /* * *
 * Pack View
