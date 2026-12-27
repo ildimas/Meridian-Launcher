@@ -27,7 +27,7 @@
     "@electron/remote": "^2.1.4",
     "adm-zip": "^0.6.1",
     "discord-rpc-patch": "^4.0.1",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "ejs": "^7.0.2",
     "ejs-electron": "^3.0.0",
     "electron-updater": "^6.8.11",
