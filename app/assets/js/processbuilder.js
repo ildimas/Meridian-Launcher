@@ -40,8 +40,6 @@ class ProcessBuilder {
         this.modManifest = modManifest
         this.authUser = authUser
         this.launcherVersion = launcherVersion
-        this.forgeModListFile = path.join(this.gameDir, 'forgeMods.list') // 1.13+
-        this.fmlDir = path.join(this.gameDir, 'forgeModList.json')
         this.llDir = path.join(this.gameDir, 'liteloaderModList.json')
         this.libPath = path.join(this.commonDir, 'libraries')
 
@@ -64,24 +62,15 @@ class ProcessBuilder {
         logger.info('Using fabric loader:', this.usingFabricLoader)
         this.usingVanilla = LocalPacks.isVanilla(this.server)
         logger.info('Using vanilla:', this.usingVanilla)
-        const modObj = this.resolveModConfiguration(ConfigManager.getModConfiguration(this.server.rawServer.id).mods, this.server.modules)
-        
-        // Mod list below 1.13
-        // Fabric only supports 1.14+
-        if(!mcVersionAtLeast('1.13', this.server.rawServer.minecraftVersion)){
-            this.constructJSONModList('forge', modObj.fMods, true)
-            if(this.usingLiteLoader){
-                this.constructJSONModList('liteloader', modObj.lMods, true)
-            }
+        // Forge and Fabric discover the verified copies in the instance's mods/.
+        const { fMods, lMods } = ProcessBuilder.resolveModConfiguration(ConfigManager.getModConfiguration(this.server.rawServer.id).mods, this.server.modules)
+        if(this.usingLiteLoader){
+            fs.writeJsonSync(this.llDir, {
+                repositoryRoot: path.join(this.commonDir, 'modstore'),
+                modRef: lMods.map(mod => mod.getMavenIdentifier())
+            })
         }
-        
-        const uberModArr = modObj.fMods.concat(modObj.lMods)
-        let args = this.constructJVMArguments(uberModArr, tempNativePath)
-
-        if(mcVersionAtLeast('1.13', this.server.rawServer.minecraftVersion)){
-            //args = args.concat(this.constructModArguments(modObj.fMods))
-            args = args.concat(this.constructModList(modObj.fMods))
-        }
+        const args = this.constructJVMArguments(fMods.concat(lMods), tempNativePath)
 
         // Hide access token
         // Versions before 1.7.10 get it inside the session argument.
@@ -189,15 +178,14 @@ class ProcessBuilder {
     }
 
     /**
-     * Resolve an array of all enabled mods. These mods will be constructed into
-     * a mod list format and enabled at launch.
+     * Resolve enabled mods for instance installation and launch.
      * 
      * @param {Object} modCfg The mod configuration object.
      * @param {Array.<Object>} mdls An array of modules to parse.
      * @returns {{fMods: Array.<Object>, lMods: Array.<Object>}} An object which contains
      * a list of enabled forge mods and litemods.
      */
-    resolveModConfiguration(modCfg, mdls){
+    static resolveModConfiguration(modCfg, mdls){
         let fMods = []
         let lMods = []
 
@@ -208,7 +196,7 @@ class ProcessBuilder {
                 const e = ProcessBuilder.isModEnabled(modCfg[mdl.getVersionlessMavenIdentifier()], mdl.getRequired())
                 if(!o || (o && e)){
                     if(mdl.subModules.length > 0){
-                        const v = this.resolveModConfiguration(modCfg[mdl.getVersionlessMavenIdentifier()].mods, mdl.subModules)
+                        const v = ProcessBuilder.resolveModConfiguration(modCfg[mdl.getVersionlessMavenIdentifier()]?.mods ?? {}, mdl.subModules)
                         fMods = fMods.concat(v.fMods)
                         lMods = lMods.concat(v.lMods)
                         if(type === Type.LiteLoader){
@@ -266,121 +254,6 @@ class ProcessBuilder {
             }
         }
         return target
-    }
-
-    _lteMinorVersion(version) {
-        return Number(this.modManifest.id.split('-')[0].split('.')[1]) <= Number(version)
-    }
-
-    /**
-     * Test to see if this version of forge requires the absolute: prefix
-     * on the modListFile repository field.
-     */
-    _requiresAbsolute(){
-        try {
-            if(this._lteMinorVersion(9)) {
-                return false
-            }
-            const ver = this.modManifest.id.split('-')[2]
-            const pts = ver.split('.')
-            const min = [14, 23, 3, 2655]
-            for(let i=0; i<pts.length; i++){
-                const parsed = Number.parseInt(pts[i])
-                if(parsed < min[i]){
-                    return false
-                } else if(parsed > min[i]){
-                    return true
-                }
-            }
-        } catch (_err) {
-            // We know old forge versions follow this format.
-            // Error must be caused by newer version.
-        }
-        
-        // Equal or errored
-        return true
-    }
-
-    /**
-     * Construct a mod list json object.
-     * 
-     * @param {'forge' | 'liteloader'} type The mod list type to construct.
-     * @param {Array.<Object>} mods An array of mods to add to the mod list.
-     * @param {boolean} save Optional. Whether or not we should save the mod list file.
-     */
-    constructJSONModList(type, mods, save = false){
-        const modList = {
-            repositoryRoot: ((type === 'forge' && this._requiresAbsolute()) ? 'absolute:' : '') + path.join(this.commonDir, 'modstore')
-        }
-
-        const ids = []
-        if(type === 'forge'){
-            for(let mod of mods){
-                ids.push(mod.getExtensionlessMavenIdentifier())
-            }
-        } else {
-            for(let mod of mods){
-                ids.push(mod.getMavenIdentifier())
-            }
-        }
-        modList.modRef = ids
-        
-        if(save){
-            const json = JSON.stringify(modList, null, 4)
-            fs.writeFileSync(type === 'forge' ? this.fmlDir : this.llDir, json, 'UTF-8')
-        }
-
-        return modList
-    }
-
-    // /**
-    //  * Construct the mod argument list for forge 1.13
-    //  * 
-    //  * @param {Array.<Object>} mods An array of mods to add to the mod list.
-    //  */
-    // constructModArguments(mods){
-    //     const argStr = mods.map(mod => {
-    //         return mod.getExtensionlessMavenIdentifier()
-    //     }).join(',')
-
-    //     if(argStr){
-    //         return [
-    //             '--fml.mavenRoots',
-    //             path.join('..', '..', 'common', 'modstore'),
-    //             '--fml.mods',
-    //             argStr
-    //         ]
-    //     } else {
-    //         return []
-    //     }
-        
-    // }
-
-    /**
-     * Construct the mod argument list for forge 1.13 and Fabric
-     * 
-     * @param {Array.<Object>} mods An array of mods to add to the mod list.
-     */
-    constructModList(mods) {
-        const writeBuffer = mods.map(mod => {
-            return this.usingFabricLoader ? mod.getPath() : mod.getExtensionlessMavenIdentifier()
-        }).join('\n')
-
-        if(writeBuffer) {
-            fs.writeFileSync(this.forgeModListFile, writeBuffer, 'UTF-8')
-            return this.usingFabricLoader ? [
-                '--fabric.addMods',
-                `@${this.forgeModListFile}`
-            ] : [
-                '--fml.mavenRoots',
-                path.join('..', '..', 'common', 'modstore'),
-                '--fml.modLists',
-                this.forgeModListFile
-            ]
-        } else {
-            return []
-        }
-
     }
 
     _processAutoConnectArg(args){
@@ -698,17 +571,6 @@ class ProcessBuilder {
             mcArgs.push(gameWindow.resHeight)
         }
         
-        // Mod List File Argument (Forge only, from 1.5.2)
-        if(!this.usingVanilla && !this.modManifest.jarMod) {
-            mcArgs.push('--modListFile')
-            if(this._lteMinorVersion(9)) {
-                mcArgs.push(path.basename(this.fmlDir))
-            } else {
-                mcArgs.push('absolute:' + this.fmlDir)
-            }
-        }
-        
-
         // LiteLoader
         if(this.usingLiteLoader){
             mcArgs.push('--modRepo')

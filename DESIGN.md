@@ -137,6 +137,7 @@ Shadows always have an offset and a soft blur. There are no glows and no text-sh
 - **Ghost button** (`.ghostButton`, Cancel, Dismiss): `--text-2` text that gains a `--glass-hover` fill on hover.
 - **Glass pod** (`.glass`, dock pods, account pill, icon rail): see Elevation.
 - **Rows** (server and account listings, login options): `--glass-sunk` with a `--line` border. When selected they take `--accent-soft` and `--accent-line`.
+- **Settings cards** (`.setCard` with `.setRow`, the Interface tab): a `--glass-sunk` card, 18px radius, one setting per row with its control on the right, rows ruled by `--line`. A small uppercase `.setCaps` label and a `.setNote` line head a card that needs one. Pickers with many options (the language) are a button opening a searchable list, not a grid of cards.
 - **Chips** (`.heroChip`, server version): 26px pills. They hide themselves when empty.
 - **Progress:** a 6px track whose value fills with an amethyst gradient. Faceted stripes drift across it while it is downloading.
 - **Status dot:** a 9px circle with a ring. JS sets its colour and an `Online` / `Degraded` / `Down` / `Unknown` label.

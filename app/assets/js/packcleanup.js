@@ -1,14 +1,5 @@
-/**
- * Remove mod jars a pack no longer has from its game folder.
- *
- * helios-core only adds and repairs files, it never deletes. A jar a pack
- * version put into mods/ (as a plain file) stays there after the next version
- * drops it or moves it to the pack's mods, and Forge then loads it a second
- * time: coremods crash (AppleCore: "no replacements made"), mods clash.
- *
- * Only mods/ and coremods/ are cleaned: leftover configs are harmless, and
- * the player's own settings must never go.
- */
+// Helios repairs Forge and Fabric downloads in a shared cache. Install the
+// enabled set in the instance so the loader and the player see the same jars.
 const fs     = require('fs-extra')
 const path   = require('path')
 const crypto = require('crypto')
@@ -35,23 +26,42 @@ function md5(file){
 
 function underModDirs(rel){
     return MOD_DIRS.some(d => rel.startsWith(d + '/'))
+        && !rel.includes('\\') && rel.split('/').every(part => part && part !== '.' && part !== '..')
 }
 
-/**
- * Clean a pack's game folder before launch.
- *
- * - Jars the launcher delivered into mods/ or coremods/ last time and this
- *   version doesn't have: deleted.
- * - Jars in mods/ and mods/<version>/ identical to one of the pack's mods
- *   (loaded from the mod store): deleted, they would load twice. This also
- *   cleans up after versions from before the manifest.
- *
- * @param {Object} server The HeliosServer being launched.
- * @param {string} gameDir The instance folder.
- * @param {Object} logger Where to report what was removed.
- * @returns {Promise.<number>} How many files were removed.
- */
-exports.clean = async function(server, gameDir, logger){
+async function readManifest(gameDir){
+    const data = await fs.readJson(path.join(gameDir, MANIFEST)).catch(err => {
+        if(err.code !== 'ENOENT') throw err
+        return []
+    })
+    // Older launchers tracked only File modules.
+    return Array.isArray(data) ? { files: data, installed: [] } : data
+}
+
+// Already shown as required/optional mods, never as removable drop-ins.
+exports.installedNames = async function(gameDir){
+    return new Set((await readManifest(gameDir)).installed)
+}
+
+async function install(mod, file, owned){
+    const expected = mod.rawModule.artifact.MD5?.toLowerCase()
+    if(await fs.pathExists(file)){
+        if(expected && await md5(file) === expected) return
+        if(!owned) throw new Error(`A different mod already exists at ${file}`)
+    }
+    const temp = file + '.' + crypto.randomUUID() + '.tmp'
+    try {
+        await fs.copyFile(mod.getPath(), temp, fs.constants.COPYFILE_FICLONE)
+        if(expected && await md5(temp) !== expected){
+            throw new Error(`Mod failed verification: ${path.basename(file)}`)
+        }
+        await fs.rename(temp, file)
+    } finally {
+        await fs.rm(temp, { force: true })
+    }
+}
+
+exports.clean = async function(server, gameDir, logger, enabled){
     const delivered = new Set()
     const packMods = new Set()
     walk(server.modules, m => {
@@ -68,8 +78,19 @@ exports.clean = async function(server, gameDir, logger){
 
     const remove = new Set()
     const manifestFile = path.join(gameDir, MANIFEST)
-    const previous = await fs.readJson(manifestFile).catch(() => [])
-    for(const rel of Array.isArray(previous) ? previous : []){
+    const previous = await readManifest(gameDir)
+    const owned = new Set(previous.files)
+    const installed = []
+    await fs.ensureDir(path.join(gameDir, 'mods'))
+    for(const mod of enabled){
+        const name = path.basename(mod.getPath())
+        const rel = 'mods/' + name
+        if(delivered.has(rel)) throw new Error(`Duplicate pack mod: ${name}`)
+        await install(mod, path.join(gameDir, rel), owned.has(rel))
+        delivered.add(rel)
+        installed.push(name)
+    }
+    for(const rel of owned){
         if(typeof rel === 'string' && underModDirs(rel) && !delivered.has(rel)){
             remove.add(rel)
         }
@@ -93,11 +114,12 @@ exports.clean = async function(server, gameDir, logger){
     for(const rel of remove){
         const file = path.join(gameDir, ...rel.split('/'))
         if(await fs.pathExists(file)){
-            await fs.remove(file)
+            await fs.unlink(file)
             logger.info(`Removed ${rel}: no longer part of the pack.`)
             removed++
         }
     }
-    await fs.writeJson(manifestFile, [...delivered].sort())
+    await fs.writeJson(manifestFile + '.tmp', { files: [...delivered].sort(), installed })
+    await fs.rename(manifestFile + '.tmp', manifestFile)
     return removed
 }

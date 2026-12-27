@@ -2171,7 +2171,7 @@ async function dlAsync(login = launchTask !== 'update') {
 
     // A pack update can change or drop mods a world depends on: copy the
     // worlds before its files arrive.
-    if(invalidFileCount > 0 && !await backupWorldsBeforeUpdate(serv, loggerLaunchSuite)){
+    if(!await backupWorldsBeforeUpdate(serv, loggerLaunchSuite)){
         fullRepairModule.destroyReceiver()
         toggleLaunchArea(false)
         return
@@ -2210,11 +2210,15 @@ async function dlAsync(login = launchTask !== 'update') {
 
     fullRepairModule.destroyReceiver()
 
-    // Mod jars older versions left in mods/ would load twice.
+    // Finish the instance before recording the version, including update-only runs.
     try {
-        await PackCleanup.clean(serv, require('path').join(ConfigManager.getInstanceDirectory(), serv.rawServer.id), loggerLaunchSuite)
+        const mods = ConfigManager.getModConfiguration(serv.rawServer.id)?.mods ?? {}
+        const { fMods } = ProcessBuilder.resolveModConfiguration(mods, serv.modules)
+        await PackCleanup.clean(serv, require('path').join(ConfigManager.getInstanceDirectory(), serv.rawServer.id), loggerLaunchSuite, fMods)
     } catch(err) {
-        loggerLaunchSuite.warn('Unable to clean up the pack folder.', err)
+        loggerLaunchSuite.error('Unable to install pack mods.', err)
+        showLaunchFailure(Lang.queryJS('landing.dlAsync.errorDuringFileVerificationTitle'), downloadFailureDesc(err.message))
+        return
     }
 
     // The pack's servers join the player's own in the in-game list.

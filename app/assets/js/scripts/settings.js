@@ -891,141 +891,266 @@ function launcherBusy(){
 }
 
 /**
- * The country to use for a language: the system's when it speaks it.
- */
-function langDefaultCountry(def){
-    for(const locale of Lang.systemLocales()){
-        const hit = Lang.matchLocale(locale)
-        if(hit != null && hit.language === def.id) return hit.country
-    }
-    return def.countries[0].code
-}
-
-/**
- * Fill the language tab from the saved selection.
+ * Fill the language section from the saved selection.
  */
 function renderLanguageTab(){
     const conf = ConfigManager.getLanguage()
     const sel = Lang.resolve(conf)
     const def = Lang.LANGUAGES.find(l => l.id === sel.language)
-    const country = def.countries.find(c => c.code === sel.country)
 
-    document.getElementById('langCurrentFlag').src = langFlagUrl(sel.country)
-    document.getElementById('langCurrentName').textContent = def.name
-    document.getElementById('langCurrentMeta').textContent = `${country.name} · ${sel.language}-${sel.country}`
-    document.getElementById('langCurrent').toggleAttribute('pending', langPendingReload)
-    document.getElementById('langCurrentStatusText').textContent = langPendingReload
+    document.getElementById('langPickerFlag').src = langFlagUrl(sel.country)
+    document.getElementById('langPickerName').textContent = langLocaleName(def, sel.country)
+    const desc = document.getElementById('langPickDesc')
+    desc.toggleAttribute('pending', langPendingReload)
+    desc.textContent = langPendingReload
         ? Lang.queryJS('settings.language.pending')
-        : Lang.queryEJS('settings.languageApplied')
+        : conf.system
+            ? Lang.queryJS('settings.language.systemOn', { language: langLocaleName(def, sel.country) })
+            : Lang.queryEJS('settings.languageAllDesc')
 
-    const detected = Lang.systemLocales()[0]
-    document.getElementById('langSystemToggle').checked = conf.system
-    document.getElementById('langSystemDesc').textContent = Lang.queryJS('settings.language.systemDesc', {
-        language: detected != null ? langDisplayName('language', detected) : '—'
-    })
     document.getElementById('langMinecraftToggle').checked = conf.minecraft
     document.getElementById('langMinecraftDesc').textContent = Lang.queryJS('settings.language.minecraftDesc', {
         language: def.name,
         code: Lang.minecraftCode(sel, null)
     })
 
-    renderLanguageList()
+    if(!document.getElementById('langMenu').hidden){
+        renderLanguageList()
+    }
 }
 
 /**
- * Build the language cards, filtered by the search box.
+ * A language with its country in its own words, the country only when the
+ * language has several: "Русский", "English (United Kingdom)".
+ */
+function langLocaleName(def, country){
+    if(def.countries.length < 2) return def.name
+    const c = def.countries.find(c => c.code === country) || def.countries[0]
+    return `${def.name} (${c.name})`
+}
+
+/**
+ * The same, in the interface's language, when that reads differently:
+ * "Английский (Великобритания)" next to "English (United Kingdom)".
+ */
+function langLocaleHint(def, country){
+    const own = langLocaleName(def, country)
+    const hint = langDisplayName('language', def.countries.length < 2 ? def.id : `${def.id}-${country}`)
+    return hint.toLocaleLowerCase() === own.toLocaleLowerCase() || hint === def.id ? '' : hint
+}
+
+/**
+ * The picker's options: following the system first, then every language and
+ * country as its own entry, then the languages not translated yet.
+ */
+function langOptions(){
+    const conf = ConfigManager.getLanguage()
+    const sel = Lang.resolve(conf)
+    const system = Lang.resolve({ system: true })
+    const systemDef = Lang.LANGUAGES.find(l => l.id === system.language)
+    const options = [{
+        key: 'system',
+        flag: null,
+        name: Lang.queryEJS('settings.languageSystemOption'),
+        hint: langLocaleName(systemDef, system.country),
+        available: true,
+        selected: conf.system,
+        search: ''
+    }]
+    for(const def of Lang.LANGUAGES){
+        for(const c of def.countries){
+            const name = langLocaleName(def, c.code)
+            const hint = langLocaleHint(def, c.code)
+            options.push({
+                key: `${def.id}-${c.code}`,
+                language: def.id,
+                country: c.code,
+                flag: c.code,
+                lang: def.id,
+                name,
+                hint,
+                available: Lang.isAvailable(def.id),
+                selected: !conf.system && def.id === sel.language && c.code === sel.country,
+                search: [def.id, `${def.id}-${c.code}`, name, hint, c.code, langDisplayName('language', def.id), langDisplayName('region', c.code)]
+                    .join(' ').toLocaleLowerCase()
+            })
+        }
+    }
+    return options
+}
+
+// The option the arrow keys are on, by key.
+let langActive = null
+
+/**
+ * Fill the open picker, filtered by its search box.
  */
 function renderLanguageList(){
-    const sel = Lang.resolve(ConfigManager.getLanguage())
-    const query = langSearchInput.value.trim().toLocaleLowerCase()
-    langList.innerHTML = ''
-    let shown = 0
-
-    for(const def of Lang.LANGUAGES){
-        const english = langDisplayName('language', def.id)
-        const haystack = [def.id, def.name, english, ...def.countries.flatMap(c => [c.code, c.name, langDisplayName('region', c.code)])]
-            .join(' ').toLocaleLowerCase()
-        if(query && !haystack.includes(query)){
-            continue
-        }
-        shown++
-        const selected = def.id === sel.language
-        const available = Lang.isAvailable(def.id)
-        const flagCountry = selected ? sel.country : def.countries[0].code
-
-        const card = document.createElement('div')
-        card.className = 'langCard'
-        card.tabIndex = 0
-        card.setAttribute('role', 'radio')
-        card.setAttribute('aria-checked', String(selected))
-        card.toggleAttribute('selected', selected)
-        card.toggleAttribute('disabled', !available)
-        if(!available){
-            card.tabIndex = -1
-            card.setAttribute('aria-disabled', 'true')
-        }
-
-        const flag = document.createElement('img')
-        flag.className = 'langFlag'
-        flag.alt = ''
-        flag.src = langFlagUrl(flagCountry)
-
-        const text = document.createElement('div')
-        text.className = 'langText'
-        const name = document.createElement('span')
-        name.className = 'langName'
-        name.textContent = def.name
-        name.lang = def.id
-        const sub = document.createElement('span')
-        sub.className = 'langSub'
-        sub.textContent = `${english} · ${def.countries.length > 1
-            ? Lang.queryJS('settings.language.countries', { count: def.countries.length })
-            : def.countries[0].name}`
-        text.append(name, sub)
-
-        // Languages without a translation yet are listed but can't be picked.
-        const mark = document.createElement('span')
-        if(available){
-            mark.className = 'langRadio'
-        } else {
-            mark.className = 'langInProgress'
-            mark.textContent = Lang.queryJS('settings.language.inProgress')
-        }
-        card.append(flag, text, mark)
-
-        if(def.countries.length > 1 && available){
-            const chips = document.createElement('div')
-            chips.className = 'langChips'
-            for(const c of def.countries){
-                const chip = document.createElement('button')
-                chip.type = 'button'
-                chip.className = 'langChip'
-                chip.toggleAttribute('selected', selected && sel.country === c.code)
-                chip.innerHTML = `<img class="langFlag" alt="" src="${langFlagUrl(c.code)}">`
-                chip.append(c.name)
-                chip.onclick = (e) => {
-                    e.stopPropagation()
-                    chooseLanguage(def.id, c.code)
-                }
-                chips.appendChild(chip)
-            }
-            card.appendChild(chips)
-        }
-
-        const pick = () => {
-            if(available) chooseLanguage(def.id, selected ? sel.country : langDefaultCountry(def))
-        }
-        card.onclick = pick
-        card.onkeydown = (e) => {
-            if(e.target === card && (e.key === 'Enter' || e.key === ' ')){
-                e.preventDefault()
-                pick()
-            }
-        }
-        langList.appendChild(card)
+    // Each word typed starts a word of the entry: "es" finds Español and
+    // es-MX, not "United States".
+    const words = langSearchInput.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
+    const options = langOptions().filter(o => {
+        const tokens = (o.key === 'system' ? `${o.name} ${o.hint}`.toLocaleLowerCase() : o.search).split(/[\s()·,]+/)
+        return words.every(w => tokens.some(token => token.startsWith(w)))
+    })
+    const ready = options.filter(o => o.available)
+    const soon = options.filter(o => !o.available)
+    if(!ready.some(o => o.key === langActive)){
+        langActive = (ready.find(o => o.selected) || ready[0])?.key ?? null
     }
 
-    document.getElementById('langEmpty').textContent = shown === 0 ? Lang.queryJS('settings.language.noResults') : ''
+    langList.replaceChildren()
+    const add = (o) => {
+        const row = document.createElement('div')
+        row.className = 'langOption'
+        row.id = 'langOption-' + o.key
+        row.dataset.key = o.key
+        row.setAttribute('role', 'option')
+        row.setAttribute('aria-selected', String(o.selected))
+        row.toggleAttribute('selected', o.selected)
+        row.toggleAttribute('active', o.key === langActive)
+        if(!o.available) row.setAttribute('aria-disabled', 'true')
+
+        if(o.flag != null){
+            const flag = document.createElement('img')
+            flag.className = 'langFlag'
+            flag.alt = ''
+            flag.src = langFlagUrl(o.flag)
+            row.appendChild(flag)
+        } else {
+            row.insertAdjacentHTML('beforeend', '<span class="langSystemIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg></span>')
+        }
+        const text = document.createElement('span')
+        text.className = 'langOptionText'
+        const name = document.createElement('span')
+        name.className = 'langOptionName'
+        name.textContent = o.name
+        if(o.lang != null) name.lang = o.lang
+        text.appendChild(name)
+        if(o.hint){
+            const hint = document.createElement('span')
+            hint.className = 'langOptionHint'
+            hint.textContent = o.hint
+            text.appendChild(hint)
+        }
+        row.appendChild(text)
+        if(o.selected){
+            row.insertAdjacentHTML('beforeend', '<svg class="langCheck" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>')
+        }
+        if(o.available){
+            row.onmousedown = (e) => e.preventDefault()
+            row.onclick = () => pickLanguageOption(o)
+            row.onmousemove = () => {
+                if(langActive !== o.key) setLanguageActive(o.key, false)
+            }
+        }
+        langList.appendChild(row)
+    }
+    ready.forEach(add)
+    if(soon.length > 0){
+        const head = document.createElement('div')
+        head.className = 'langGroup'
+        head.setAttribute('role', 'presentation')
+        head.textContent = Lang.queryEJS('settings.languageSoon')
+        langList.appendChild(head)
+        soon.forEach(add)
+    }
+
+    langSearchInput.setAttribute('aria-activedescendant', langActive != null ? 'langOption-' + langActive : '')
+    document.getElementById('langEmpty').textContent = options.length === 0 ? Lang.queryJS('settings.language.noResults') : ''
+}
+
+function setLanguageActive(key, scroll = true){
+    langActive = key
+    for(const row of langList.querySelectorAll('.langOption')){
+        row.toggleAttribute('active', row.dataset.key === key)
+    }
+    langSearchInput.setAttribute('aria-activedescendant', key != null ? 'langOption-' + key : '')
+    if(scroll && key != null){
+        document.getElementById('langOption-' + key)?.scrollIntoView({ block: 'nearest' })
+    }
+}
+
+function pickLanguageOption(option){
+    closeLanguagePicker(true)
+    if(option.key === 'system'){
+        ConfigManager.setLanguage({ system: true })
+        ConfigManager.save()
+        applyLanguageChange()
+    } else {
+        chooseLanguage(option.language, option.country)
+    }
+}
+
+function openLanguagePicker(){
+    const menu = document.getElementById('langMenu')
+    if(!menu.hidden) return
+    langSearchInput.value = ''
+    langActive = null
+    menu.hidden = false
+    document.getElementById('langPickerButton').setAttribute('aria-expanded', 'true')
+    // As tall as the tab has room for below the button, within reason.
+    const tab = document.getElementById('settingsTabAppearance').getBoundingClientRect()
+    const below = tab.bottom - document.getElementById('langPickerButton').getBoundingClientRect().bottom - 8
+    langList.style.maxHeight = Math.max(180, Math.min(300, below - (menu.offsetHeight - langList.offsetHeight) - 16)) + 'px'
+    renderLanguageList()
+    langSearchInput.focus()
+    document.getElementById('langOption-' + langActive)?.scrollIntoView({ block: 'nearest' })
+    document.addEventListener('mousedown', languagePickerOutside, true)
+}
+
+function closeLanguagePicker(focusButton = false){
+    const menu = document.getElementById('langMenu')
+    if(menu.hidden) return
+    menu.hidden = true
+    document.getElementById('langPickerButton').setAttribute('aria-expanded', 'false')
+    document.removeEventListener('mousedown', languagePickerOutside, true)
+    if(focusButton) document.getElementById('langPickerButton').focus()
+}
+
+function languagePickerOutside(e){
+    if(!document.getElementById('langPicker').contains(e.target)) closeLanguagePicker()
+}
+
+document.getElementById('langPickerButton').onclick = () => {
+    if(document.getElementById('langMenu').hidden) openLanguagePicker()
+    else closeLanguagePicker()
+}
+document.getElementById('langPickerButton').onkeydown = (e) => {
+    if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+        e.preventDefault()
+        openLanguagePicker()
+    }
+}
+document.getElementById('langPicker').addEventListener('keydown', (e) => {
+    if(e.key === 'Escape' && !document.getElementById('langMenu').hidden){
+        // The settings view leaves on Escape too (see above): not this time.
+        e.preventDefault()
+        closeLanguagePicker(true)
+    }
+})
+document.getElementById('langPicker').addEventListener('focusout', (e) => {
+    if(e.relatedTarget != null && !document.getElementById('langPicker').contains(e.relatedTarget)) closeLanguagePicker()
+})
+langSearchInput.onkeydown = (e) => {
+    const keys = [...langList.querySelectorAll('.langOption:not([aria-disabled])')].map(r => r.dataset.key)
+    const i = keys.indexOf(langActive)
+    if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+        e.preventDefault()
+        if(keys.length === 0) return
+        const next = e.key === 'ArrowDown' ? Math.min(i + 1, keys.length - 1) : Math.max(i - 1, 0)
+        setLanguageActive(keys[i === -1 ? 0 : next])
+    } else if(e.key === 'Home' || e.key === 'End'){
+        if(keys.length === 0) return
+        e.preventDefault()
+        setLanguageActive(keys[e.key === 'Home' ? 0 : keys.length - 1])
+    } else if(e.key === 'Enter'){
+        e.preventDefault()
+        const option = langOptions().find(o => o.key === langActive && o.available)
+        if(option != null) pickLanguageOption(option)
+    } else if(e.key === 'Tab'){
+        closeLanguagePicker()
+    }
 }
 
 /**
@@ -1089,20 +1214,15 @@ function maybeApplyPendingLanguage(){
     }
 }
 
-document.getElementById('langSystemToggle').onchange = (e) => {
-    const sel = Lang.resolve(ConfigManager.getLanguage())
-    // Turning it off keeps whatever language is showing now.
-    ConfigManager.setLanguage(e.target.checked ? { system: true } : { system: false, language: sel.language, country: sel.country })
-    ConfigManager.save()
-    applyLanguageChange()
-}
-
 document.getElementById('langMinecraftToggle').onchange = (e) => {
     ConfigManager.setLanguage({ minecraft: e.target.checked })
     ConfigManager.save()
 }
 
-langSearchInput.oninput = () => renderLanguageList()
+langSearchInput.oninput = () => {
+    langActive = null
+    renderLanguageList()
+}
 
 /**
  * Prepare the language tab for display.
@@ -1405,7 +1525,16 @@ async function renderAppearanceTab(){
             + '<button class="apEdit"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>'
         paintServerTile(row.firstChild, serv.rawServer, appearance, 'serverListTile')
         row.querySelector('.apPackRowName').textContent = serv.rawServer.name
-        row.querySelector('.apPackRowMeta').textContent = Lang.queryJS('settings.appearance.packCounts', { art, shots })
+        const meta = row.querySelector('.apPackRowMeta')
+        meta.innerHTML = '<span class="apCount"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 16l5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="9.5" r="1.5"/></svg><b></b></span>'
+            + '<span class="apCount"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/></svg><b></b></span>'
+        const [artCount, shotCount] = meta.children
+        artCount.lastChild.textContent = art
+        artCount.title = `${Lang.queryJS('settings.appearance.artTitle')}: ${art}`
+        shotCount.lastChild.textContent = shots
+        shotCount.title = `${Lang.queryEJS('settings.appearanceShotsTitle')}: ${shots}`
+        artCount.toggleAttribute('empty', art === 0)
+        shotCount.toggleAttribute('empty', shots === 0)
         const edit = row.querySelector('.apEdit')
         edit.firstChild.textContent = Lang.queryEJS('settings.appearanceEdit')
         edit.onclick = e => {

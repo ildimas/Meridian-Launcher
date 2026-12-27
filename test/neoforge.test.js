@@ -145,9 +145,7 @@ test('the game process gets the environment of the chosen graphics card', t => {
     const applyChoice = t.mock.method(GameGpu, 'applyChoice', () => ({ DRI_PRIME: '1' }))
     const launch = builder()
     launch.setupLiteLoader = () => {}
-    launch.resolveModConfiguration = () => ({ fMods: [], lMods: [] })
     launch.constructJVMArguments = () => []
-    launch.constructModList = () => []
     launch.build()
     assert.deepEqual(applyChoice.mock.calls[0].arguments, ['discrete', '/java'])
     assert.equal(spawn.mock.calls[0].arguments[2].env.DRI_PRIME, '1')
@@ -165,9 +163,8 @@ test('NeoForge BootstrapLauncher keeps Minecraft and processor outputs off the c
     assert.ok(cp.includes(pb.server.modules[0].subModules[2].getPath()))
     assert.ok(!cp.includes(pb.server.modules[0].subModules[1].getPath()))
     assert.ok(!cp.includes(path.join(pb.commonDir, 'versions', '1.21.1', '1.21.1.jar')))
-    const mods = pb.resolveModConfiguration({}, pb.server.modules)
+    const mods = ProcessBuilder.resolveModConfiguration({}, pb.server.modules)
     assert.deepEqual(mods.fMods, [])
-    assert.deepEqual(pb.constructModList(mods.fMods), [])
 })
 
 test('hosted NeoForge distributions download a missing universal jar without adding it to the classpath', async t => {
@@ -386,5 +383,32 @@ test('Forge and NeoForge imports retain profile-only runtime jars and replace co
             assert.match(module.artifact.MD5, /^[a-f0-9]{32}$/)
             assert.deepEqual(await fs.readFile(path.join(commonDir, 'libraries', universalPath)), content)
         })
+    }
+})
+
+test('Forge and Fabric launch from the instance without also loading shared mod lists', t => {
+    const spawn = t.mock.method(child_process, 'spawn', () => {
+        const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() })
+        child.stdout.setEncoding = child.stderr.setEncoding = () => {}
+        return child
+    })
+    for(const [loader, type, version] of [['Fabric', 'FabricMod', '1.21.1'], ['ForgeHosted', 'ForgeMod', '1.20.1'], ['ForgeHosted', 'ForgeMod', '1.7.10']]){
+        const pb = builder()
+        const raw = structuredClone(distribution().rawDistribution)
+        raw.servers[0].minecraftVersion = version
+        raw.servers[0].modules = [
+            { id: 'test:loader:1', type: loader, artifact: {} },
+            { id: 'test:demo:1', type, artifact: {} },
+            { id: 'test:extra:1', type, required: { value: false, def: false }, artifact: {} }
+        ]
+        pb.server = new HeliosDistribution(raw, pb.commonDir, config.getInstanceDirectory()).servers[0]
+        pb.constructJVMArguments = mods => {
+            assert.deepEqual(mods.map(m => m.rawModule.id), ['test:demo:1'])
+            return ['main']
+        }
+        pb.build()
+        const call = spawn.mock.calls.at(-1)
+        assert.deepEqual(call.arguments[1], ['main'])
+        assert.equal(call.arguments[2].cwd, pb.gameDir)
     }
 })

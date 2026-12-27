@@ -83,3 +83,10 @@ test('a failed download leaves the old file whole, not empty', async () => {
     assert.equal(fs.readFileSync(path.join(dir, 'kept.txt'), 'utf8'), 'old')
     assert.equal(fs.existsSync(path.join(dir, 'kept.txt.meridian-old')), false)
 })
+
+test('offline, an outdated mod cannot be reported as updated', async () => {
+    fs.writeFileSync(path.join(dir, 'old.jar'), 'old')
+    await assert.rejects(receiver(`${UNREACHABLE}/old.jar`, 'old.jar').download({}), { name: 'RequestError' })
+    assert.deepEqual(sent, [])
+    assert.equal(fs.readFileSync(path.join(dir, 'old.jar'), 'utf8'), 'old')
+})
