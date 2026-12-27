@@ -376,6 +376,8 @@ The resolved/provided paths are appended to a base path depending on the module'
 
 The `commonDirectory` and `instanceDirectory` values are stored in the launcher's config.json.
 
+For `ForgeMod` and `FabricMod`, the shared paths above are download caches. On update and before launch, Meridian installs enabled mods into `{instanceDirectory}/{Server.id}/mods/` using the resolved filenames. The loader discovers them there. Give each enabled mod a unique filename within a pack. Meridian tracks installed files in `.meridian-mods.json` so it can remove obsolete versions and disabled optional mods.
+
 ### `Artifact.size: number`
 
 The size of the artifact.

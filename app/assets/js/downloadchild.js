@@ -168,7 +168,9 @@ function keepOnDisk(assets, err){
     // The pack's copy of servers.dat only feeds the merge into the player's
     // list (serverlist.js): the game starts without it.
     const needed = assets.filter(asset => path.basename(asset.path) !== PackFiles.PACK_SERVER_LIST)
-    if(!needed.every(asset => fs.existsSync(asset.path))){
+    // A queued jar already failed validation. Keeping it would acknowledge
+    // an update while launching the previous build (including NeoForge files).
+    if(needed.some(asset => /\.(jar|zip|litemod)(\.disabled)?$/i.test(asset.path) || !fs.existsSync(asset.path))){
         throw err
     }
     const log = LoggerUtil.getLogger('DownloadChild')
